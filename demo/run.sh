@@ -17,25 +17,26 @@ cp -r "$source/conf" "$source/shadow.data.template" .
 chmod -R u+rwX,go-rwx shadow.data.template
 sed -i '/^ControlPort /d' conf/tor.common.torrc
 for relay in tingw tingz; do
-    relay_dir="$run_dir/shadow.data.template/hosts/$relay"
+    relay_dir="$run_dir/shadow.data.template/hosts/tingdevice/$relay"
     mkdir -p "$relay_dir"
     cp shadow.data.template/hosts/relay1/torrc-defaults "$relay_dir/torrc-defaults"
     : > "$relay_dir/torrc"
     /usr/bin/tor --list-fingerprint --DataDirectory "$relay_dir" --Nickname "$relay" \
         --ORPort 9111 --SocksPort 0 --Address 127.0.0.1 > "$run_dir/$relay-key.log" 2>&1
 done
-w=$(awk '{print $2}' shadow.data.template/hosts/tingw/fingerprint)
-z=$(awk '{print $2}' shadow.data.template/hosts/tingz/fingerprint)
+w=$(awk '{print $2}' shadow.data.template/hosts/tingdevice/tingw/fingerprint)
+z=$(awk '{print $2}' shadow.data.template/hosts/tingdevice/tingz/fingerprint)
 [[ $w =~ ^[0-9A-F]{40}$ && $z =~ ^[0-9A-F]{40}$ && $w != "$z" ]]
-printf 'ExitPolicy accept 11.0.0.21:16667\nExitPolicy reject *:*\n' > shadow.data.template/hosts/tingz/torrc
+printf 'DataDirectory tingw\n' > shadow.data.template/hosts/tingdevice/tingw/torrc
+printf 'DataDirectory tingz\nORPort 9113 IPv4Only\nDirPort 9114\nExitPolicy accept 11.0.0.21:16667\nExitPolicy reject *:*\n' > shadow.data.template/hosts/tingdevice/tingz/torrc
 sed -i "s/TestingDirAuthVoteExit \\(.*\\)/TestingDirAuthVoteExit \\1,$z/" conf/tor.authority.torrc
 printf 'node_id=$%s bw=1024 nick=tingw\nnode_id=$%s bw=1024 nick=tingz\n' "$w" "$z" \
     >> shadow.data.template/hosts/torflowauthority/v3bw
-# Only the client gets a control port, configured as a real user's Tor should be:
-# loopback-only with cookie authentication.
-printf 'ControlPort 127.0.0.1:9051\nCookieAuthentication 1\n' >> shadow.data.template/hosts/torclient/torrc
-printf 'ExcludeNodes $%s,$%s\n' "$w" "$z" >> shadow.data.template/hosts/torclient/torrc
-cat > shadow.data.template/hosts/torclient/ting-torrc <<'EOF'
+# Client control ports are loopback-only with cookie authentication.
+cp -r shadow.data.template/hosts/torclient shadow.data.template/hosts/tingdevice/torclient
+printf 'DataDirectory torclient\nControlPort 127.0.0.1:9051\nCookieAuthentication 1\n' >> shadow.data.template/hosts/tingdevice/torclient/torrc
+printf 'ExcludeNodes $%s,$%s\n' "$w" "$z" >> shadow.data.template/hosts/tingdevice/torclient/torrc
+cat > shadow.data.template/hosts/tingdevice/torclient/ting-torrc <<'EOF'
 DataDirectory ting-data
 SocksPort 127.0.0.1:9001
 ControlPort 127.0.0.1:9052
@@ -50,18 +51,18 @@ sed -e "s/@BYTES_PER_SECOND@/$bytes_per_second/" -e "s/@TING_W@/$w/" -e "s/@TING
 echo "Running $scenario in Shadow. Logs: $run_dir"
 simulation_status=0
 shadow --template-directory shadow.data.template shadow.yaml > shadow.log 2>&1 || simulation_status=$?
-client=shadow.data/hosts/torclient
-report="$client/tortriage-report.json"
+device=shadow.data/hosts/tingdevice
+report="$device/tortriage-report.json"
 if [[ $simulation_status -ne 0 || ! -s "$report" ]]; then
     tail -n 20 shadow.log >&2
     echo "Shadow did not complete with a CLI report. Inspect $run_dir." >&2
     exit 1
 fi
 
-for output in "$client"/python*.stdout; do
+for output in "$device"/python*.stdout; do
     [[ ! -f "$output" ]] || cat "$output"
 done
-for output in "$client"/python*.stderr; do
+for output in "$device"/python*.stderr; do
     [[ ! -s "$output" ]] || cat "$output" >&2
 done
 python3 - "$report" "$scenario" "$run_dir" <<'PY'

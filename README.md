@@ -13,6 +13,9 @@ vagrant ssh -c "tortriage-demo baseline"
 vagrant ssh -c "tortriage-demo constrained"
 ```
 
+After updating the demo files in an existing VM, run `vagrant provision` to
+install the updated configuration before running the scenarios again.
+
 Open [the dashboard](http://127.0.0.1:8787). It refreshes automatically and
 compares the latest reports from both scenarios. Each command runs four CLI
 measurements through a private Shadow Tor client to a 512 KiB HTTP fixture.
@@ -22,8 +25,9 @@ the HTTP response body at 512 Kbit/s using Shadow's simulated clock. The
 dashboard shows the configured RTT next to each Ting estimate so they can be
 compared. For example, the constrained relay1–relay2 RTT is 106 ms and
 relay3–4uthority is 236 ms; baseline RTTs are 100 ms. Actual estimates can vary.
-W and Z share a network location so their paths to any given relay have the
-same simulated latency, reducing a source of bias in this controlled test.
+TorTriage, both Tor clients, W, Z, and the echo service share one simulated
+host, so W and Z have the same simulated latency to any given relay, reducing
+bias in this controlled test.
 The CLI's per-sample timestamps and measurements use Shadow's simulated clock.
 The dashboard's completion time uses the guest's wall clock. TorTriage applies
 end-to-end thresholds and attributes each sample to its circuit through the
@@ -45,8 +49,12 @@ Run `vagrant halt` to stop the VM and keep its reports.
 
 ### Ting relay-pair estimates
 
-The Shadow demo creates two dedicated simulated relays, W and Z, and a TCP
-echo server; it also runs a separate Tor client for Ting probes. W and Z are
+The Shadow demo runs TorTriage, its regular and Ting Tor clients, two dedicated
+simulated Tor relays W and Z, and a TCP echo server on one simulated host.
+The relays and clients have separate data directories and listening ports; W
+and Z have distinct identities, and Z connects to the local echo server. The
+separate Ting client allows TorTriage to control its probe streams without
+affecting the regular client. W and Z are
 excluded from the HTTP client's paths. For each attributed sample, TorTriage
 probes the entry–middle and middle–exit pairs. Each pair uses three newly built
 circuits: W–X–Y–Z, W–X–Z and W–Y–Z. The estimate is

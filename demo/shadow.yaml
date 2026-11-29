@@ -12,7 +12,7 @@ network:
     file:
       path: network.gml
 hosts:
-  tingecho:
+  tingdevice:
     network_node_id: 0
     ip_addr: 11.0.0.21
     processes:
@@ -20,6 +20,33 @@ hosts:
         args: /opt/tortriage/demo/echo.py
         start_time: 1s
         expected_final_state: running
+      - path: /usr/bin/tor
+        expected_final_state: running
+        start_time: 60s
+        args: --Address tingdevice --Nickname tingw --defaults-torrc tingw/torrc-defaults -f tingw/torrc
+      - path: /usr/bin/tor
+        expected_final_state: running
+        start_time: 60s
+        args: --Address tingdevice --Nickname tingz --defaults-torrc tingz/torrc-defaults -f tingz/torrc
+      - path: /usr/bin/tor
+        expected_final_state: running
+        args: --Address tingdevice --Nickname torclient --defaults-torrc torclient/torrc-defaults -f torclient/torrc
+        start_time: 900s
+      - path: /usr/bin/tor
+        expected_final_state: running
+        args: --Address tingdevice --Nickname tingclient --defaults-torrc torclient/torrc-defaults -f torclient/ting-torrc
+        start_time: 900s
+      - path: /opt/tortriage/venv/bin/python
+        environment: { PYTHONUNBUFFERED: "1" }
+        args: >-
+          -m tortriage --url http://11.0.0.20/payload.bin --runs 4
+          --timeout-seconds 30 --tor-proxy socks5h://127.0.0.1:9000
+          --ting-control-port 9052 --ting-proxy socks5h://127.0.0.1:9001
+          --ting-w @TING_W@ --ting-z @TING_Z@
+          --ting-echo-host 11.0.0.21 --ting-echo-port 16667
+          --json-output tortriage-report.json
+        start_time: 1500s
+        expected_final_state: {exited: 0}
   fileserver:
     network_node_id: 0
     ip_addr: 11.0.0.20
@@ -43,20 +70,6 @@ hosts:
         expected_final_state: running
         start_time: 60s
         args: --Address exit1 --Nickname exit1 --defaults-torrc torrc-defaults -f torrc
-  tingw:
-    network_node_id: 0
-    processes:
-      - path: /usr/bin/tor
-        expected_final_state: running
-        start_time: 60s
-        args: --Address tingw --Nickname tingw --defaults-torrc torrc-defaults -f torrc
-  tingz:
-    network_node_id: 0
-    processes:
-      - path: /usr/bin/tor
-        expected_final_state: running
-        start_time: 60s
-        args: --Address tingz --Nickname tingz --defaults-torrc torrc-defaults -f torrc
   exit2:
     network_node_id: 6
     processes:
@@ -92,25 +105,3 @@ hosts:
         expected_final_state: running
         start_time: 60s
         args: --Address relay4 --Nickname relay4 --defaults-torrc torrc-defaults -f torrc
-  torclient:
-    network_node_id: 0
-    processes:
-      - path: /usr/bin/tor
-        expected_final_state: running
-        args: --Address torclient --Nickname torclient --defaults-torrc torrc-defaults -f torrc
-        start_time: 900s
-      - path: /usr/bin/tor
-        expected_final_state: running
-        args: --Address torclient --Nickname tingclient --defaults-torrc torrc-defaults -f ting-torrc
-        start_time: 900s
-      - path: /opt/tortriage/venv/bin/python
-        environment: { PYTHONUNBUFFERED: "1" }
-        args: >-
-          -m tortriage --url http://11.0.0.20/payload.bin --runs 4
-          --timeout-seconds 30 --tor-proxy socks5h://127.0.0.1:9000
-          --ting-control-port 9052 --ting-proxy socks5h://127.0.0.1:9001
-          --ting-w @TING_W@ --ting-z @TING_Z@
-          --ting-echo-host 11.0.0.21 --ting-echo-port 16667
-          --json-output tortriage-report.json
-        start_time: 1500s
-        expected_final_state: {exited: 0}
