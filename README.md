@@ -13,15 +13,27 @@ vagrant ssh -c "tortriage-demo baseline"
 vagrant ssh -c "tortriage-demo constrained"
 ```
 
+After updating the demo files in an existing VM, run `vagrant provision` to
+install the updated configuration before running the scenarios again.
+
 Open [the dashboard](http://127.0.0.1:8787). It refreshes automatically and
 compares the latest reports from both scenarios. Each command runs four CLI
 measurements through a private Shadow Tor client to a 512 KiB HTTP fixture.
-In the constrained scenario, the fixture paces the HTTP response body at
-512 Kbit/s using Shadow's simulated clock.
+The baseline uses 50 ms one-way simulated network links. In the constrained
+scenario, relay pairs have distinct configured delays, and the fixture paces
+the HTTP response body at 512 Kbit/s using Shadow's simulated clock. The
+dashboard shows the configured RTT next to each Ting estimate so they can be
+compared. For example, the constrained relay1–relay2 RTT is 106 ms and
+relay3–4uthority is 236 ms; baseline RTTs are 100 ms. Actual estimates can vary.
+TorTriage, both Tor clients, W, Z, and the echo service share one simulated
+host, so W and Z have the same simulated latency to any given relay, reducing
+bias in this controlled test.
 The CLI's per-sample timestamps and measurements use Shadow's simulated clock.
 The dashboard's completion time uses the guest's wall clock. TorTriage applies
 end-to-end thresholds and attributes each sample to its circuit through the
-client's control port.
+client's control port. Shadow is limited to two worker threads to leave CPU
+capacity for the guest kernel and dashboard; this is not a guarantee against
+VM or kernel stalls.
 
 The topology uses one directory authority, four guard/middle candidates and two
 exits from the pinned [Shadow Tor example](https://github.com/shadow/shadow/tree/v3.3.0/examples/docs/tor).
@@ -34,6 +46,49 @@ It contains `shadow.log` and per-process stdout/stderr under `shadow.data/hosts/
 The latest reports are also available at
 [the JSON endpoint](http://127.0.0.1:8787/api/results).
 Run `vagrant halt` to stop the VM and keep its reports.
+
+### Ting relay-pair estimates
+
+The Shadow demo runs TorTriage, its regular and Ting Tor clients, two dedicated
+simulated Tor relays W and Z, and a TCP echo server on one simulated host.
+The relays and clients have separate data directories and listening ports; W
+and Z have distinct identities, and Z connects to the local echo server. The
+separate Ting client allows TorTriage to control its probe streams without
+affecting the regular client. W and Z are
+excluded from the HTTP client's paths. For each attributed sample, TorTriage
+probes the entry–middle and middle–exit pairs. Each pair uses three newly built
+circuits: W–X–Y–Z, W–X–Z and W–Y–Z. The estimate is
+`min(RTT_WXYZ) - (min(RTT_WXZ) + min(RTT_WYZ)) / 2`, as in Ting. The
+dashboard and JSON report show these **round-trip estimates**, not one-way
+delays, and not measurements of the original circuit. Noise may even make an
+estimate negative; it is retained rather than invented or clamped. The
+client–entry link is not measured. Missing attribution, failed probes, and
+overlapping relay identities do not produce invented values.
+
+Ting is disabled by default outside the demo. To use it on a live network,
+provide a **dedicated** authenticated local Tor client with its own SOCKS and
+control ports, distinct W and Z relay fingerprints, and an echo endpoint
+reachable through Z. W and Z must be in the client's directory; Z's exit policy
+must permit the endpoint. Public relays can take time to appear in the
+consensus, and a VM behind NAT needs appropriate externally reachable relay and
+echo addresses. TorTriage does not publish relays or configure NAT for you.
+Only run an echo service and relays you are authorized to operate. The Ting
+client must not be shared with browsing or other applications: TorTriage
+temporarily controls stream attachment on that client.
+
+```bash
+tortriage --ting-control-port 9052 --ting-proxy socks5h://127.0.0.1:9053 \
+  --ting-w W_FINGERPRINT --ting-z Z_FINGERPRINT \
+  --ting-echo-host ECHO_HOST --ting-echo-port 16667
+```
+
+Replace the example SOCKS port with the dedicated client's actual SOCKS port
+(normally different from its control port), and replace both fingerprints and
+the echo host. Use `--ting-samples` to choose probes per circuit (default 20).
+Six circuits per attributed run add time and traffic, and other Tor clients,
+relay load, circuit construction failures, and differing paths affect accuracy.
+The bundled 2015 Ting implementation used a patched old Tor; compatibility with
+modern Tor networks depends on allowing the required custom paths.
 
 ## Live reports on the dashboard
 

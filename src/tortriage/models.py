@@ -32,6 +32,14 @@ class MeasurementResult:
 
 
 @dataclass(frozen=True)
+class LinkDelay:
+    source: str
+    destination: str
+    rtt_ms: float | None = None
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
 class RunResult:
     timestamp: str
     circuit: CircuitInfo
@@ -39,6 +47,7 @@ class RunResult:
     classification: str
     confidence: str
     rationale: str
+    link_delays: list[LinkDelay] = field(default_factory=list)
 
 
 @dataclass
