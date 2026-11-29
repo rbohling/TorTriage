@@ -94,6 +94,24 @@ def _valid_live_report(report):
             for field in ("entry", "middle", "exit", "circuit_id")
         ):
             return False
+        links = result.get("link_delays", [])
+        if not isinstance(links, list):
+            return False
+        for link in links:
+            if not isinstance(link, dict) or not all(
+                isinstance(link.get(field), str) and link[field]
+                for field in ("source", "destination")
+            ):
+                return False
+            value = link.get("rtt_ms")
+            if value is not None:
+                try:
+                    if type(value) not in (int, float) or not math.isfinite(value):
+                        return False
+                except OverflowError:
+                    return False
+            if link.get("reason") is not None and not isinstance(link["reason"], str):
+                return False
     return True
 
 

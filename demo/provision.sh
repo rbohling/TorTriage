@@ -36,7 +36,7 @@ python3 -m venv --copies "$root/venv"
 cp -r "$checkout"/{src,pyproject.toml,README.md} "$root/"
 "$root/venv/bin/pip" install "$root"
 install -d "$root/demo"
-install -m 644 "$checkout"/demo/{dashboard.py,dashboard.html,fixture.py,shadow.yaml} "$root/demo/"
+install -m 644 "$checkout"/demo/{dashboard.py,dashboard.html,echo.py,fixture.py,shadow.yaml,topology.py} "$root/demo/"
 install -m 755 "$checkout/demo/run.sh" /usr/local/bin/tortriage-demo
 ln -sfn "$root/venv/bin/tortriage" /usr/local/bin/tortriage
 install -o "$demo_user" -g "$(id -gn "$demo_user")" -d /var/lib/tortriage

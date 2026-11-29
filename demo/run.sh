@@ -16,12 +16,36 @@ cd "$run_dir"
 cp -r "$source/conf" "$source/shadow.data.template" .
 chmod -R u+rwX,go-rwx shadow.data.template
 sed -i '/^ControlPort /d' conf/tor.common.torrc
+for relay in tingw tingz; do
+    relay_dir="$run_dir/shadow.data.template/hosts/$relay"
+    mkdir -p "$relay_dir"
+    cp shadow.data.template/hosts/relay1/torrc-defaults "$relay_dir/torrc-defaults"
+    : > "$relay_dir/torrc"
+    /usr/bin/tor --list-fingerprint --DataDirectory "$relay_dir" --Nickname "$relay" \
+        --ORPort 9111 --SocksPort 0 --Address 127.0.0.1 > "$run_dir/$relay-key.log" 2>&1
+done
+w=$(awk '{print $2}' shadow.data.template/hosts/tingw/fingerprint)
+z=$(awk '{print $2}' shadow.data.template/hosts/tingz/fingerprint)
+[[ $w =~ ^[0-9A-F]{40}$ && $z =~ ^[0-9A-F]{40}$ && $w != "$z" ]]
+printf 'ExitPolicy accept 11.0.0.21:16667\nExitPolicy reject *:*\n' > shadow.data.template/hosts/tingz/torrc
+sed -i "s/TestingDirAuthVoteExit \\(.*\\)/TestingDirAuthVoteExit \\1,$z/" conf/tor.authority.torrc
+printf 'node_id=$%s bw=1024 nick=tingw\nnode_id=$%s bw=1024 nick=tingz\n' "$w" "$z" \
+    >> shadow.data.template/hosts/torflowauthority/v3bw
 # Only the client gets a control port, configured as a real user's Tor should be:
 # loopback-only with cookie authentication.
 printf 'ControlPort 127.0.0.1:9051\nCookieAuthentication 1\n' >> shadow.data.template/hosts/torclient/torrc
+printf 'ExcludeNodes $%s,$%s\n' "$w" "$z" >> shadow.data.template/hosts/torclient/torrc
+cat > shadow.data.template/hosts/torclient/ting-torrc <<'EOF'
+DataDirectory ting-data
+SocksPort 127.0.0.1:9001
+ControlPort 127.0.0.1:9052
+CookieAuthentication 1
+EOF
 mkdir fixture
 truncate -s 524288 fixture/payload.bin
-sed "s/@BYTES_PER_SECOND@/$bytes_per_second/" /opt/tortriage/demo/shadow.yaml > shadow.yaml
+python3 /opt/tortriage/demo/topology.py "$scenario" network.gml expected-link-rtt.json
+sed -e "s/@BYTES_PER_SECOND@/$bytes_per_second/" -e "s/@TING_W@/$w/" -e "s/@TING_Z@/$z/" \
+    /opt/tortriage/demo/shadow.yaml > shadow.yaml
 
 echo "Running $scenario in Shadow. Logs: $run_dir"
 simulation_status=0
@@ -60,6 +84,7 @@ report["demo"] = {
     "successful": successful,
     "attributed": attributed,
     "run_id": Path(run_dir).name,
+    "expected_link_rtt_ms": json.loads(Path(run_dir, "expected-link-rtt.json").read_text()),
 }
 staged = Path(run_dir) / "dashboard-report.json"
 staged.write_text(json.dumps(report, indent=2), encoding="utf-8")

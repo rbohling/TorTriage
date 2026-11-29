@@ -26,11 +26,16 @@ def write_json_report(path: Path, aggregate: AggregatedMetrics) -> None:
 def to_cli_text(run: RunResult) -> str:
     circuit = run.circuit
     measurement = run.measurement
+    links = "".join(
+        f"\n  ting_rtt {link.source} -> {link.destination}: "
+        + (f"{link.rtt_ms} ms" if link.rtt_ms is not None else f"unavailable ({link.reason})")
+        for link in run.link_delays
+    )
     return (
         f"[{run.timestamp}] classification={run.classification} confidence={run.confidence}\n"
         f"  circuit_attribution={circuit.attribution}: {circuit.attribution_reason}\n"
         f"  circuit_id={circuit.circuit_id or 'n/a'}\n"
         f"  entry={circuit.entry or 'n/a'} middle={circuit.middle or 'n/a'} exit={circuit.exit or 'n/a'}\n"
         f"  source={circuit.source} rtt_ms={measurement.rtt_ms} throughput_mbps={measurement.throughput_mbps}\n"
-        f"  rationale={run.rationale}"
+        f"  rationale={run.rationale}{links}"
     )

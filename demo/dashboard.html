@@ -30,6 +30,7 @@
   code { font-family: 'IBM Plex Mono', monospace; color: #e4d7ff; overflow-wrap: anywhere; }
   .path code { white-space: nowrap; }
   .unverified { color: #f9bcad; cursor: help; }
+  .delay-reason { display: block; color: #f9bcad; max-width: 24rem; overflow-wrap: anywhere; }
   footer { color: #b6b7cd; font-size: .85rem; margin-top: 20px; }
   #connection { color: #f9bcad; }
   .tabs { display: flex; gap: 8px; margin-bottom: 22px; }
@@ -90,7 +91,7 @@
     <article><h2>Constrained</h2><p>HTTP response pacing · 512 Kbit/s</p><div id="constrained"></div></article>
   </section>
   </section>
-  <footer>First body chunk time includes Tor and HTTP setup. A path is shown only when the control port matched the measurement's own stream to a circuit; otherwise it reads unverified (hover for the reason).</footer>
+  <footer>First body chunk time includes Tor and HTTP setup. Paths require verified stream attribution. Ting values estimate relay-pair round-trip delay using separate circuits, not one-way delay or latency on the original circuit; noise can produce negative estimates.</footer>
 </main>
 <script>
   const scenarios = ['baseline', 'constrained', 'live'];
@@ -128,6 +129,35 @@
     hops.forEach((hop, i) => {
       if (i) cell.append(' → ');
       element('code', hopLabel(hop), cell).title = hop;
+    });
+  }
+
+  function delayCell(run, row, expectedRtts) {
+    const cell = row.insertCell();
+    const links = Array.isArray(run.link_delays) ? run.link_delays : [];
+    if (!links.length) {
+      cell.textContent = 'Not measured';
+      return;
+    }
+    links.forEach((link, index) => {
+      if (index) cell.append(document.createElement('br'));
+      const source = typeof link.source === 'string' ? hopLabel(link.source) : '?';
+      const destination = typeof link.destination === 'string' ? hopLabel(link.destination) : '?';
+      const value = typeof link.rtt_ms === 'number' && Number.isFinite(link.rtt_ms)
+        ? number(link.rtt_ms, 1) + ' ms' : 'unavailable';
+      const expectedRow = expectedRtts && Object.prototype.hasOwnProperty.call(expectedRtts, source)
+        ? expectedRtts[source] : null;
+      const expected = expectedRow && Object.prototype.hasOwnProperty.call(expectedRow, destination)
+        ? expectedRow[destination] : null;
+      const reference = typeof expected === 'number' && Number.isFinite(expected)
+        ? ' (expected ' + number(expected, 1) + ' ms)' : '';
+      const node = element('span', source + ' ↔ ' + destination + ': ' + value + reference, cell);
+      if (value === 'unavailable') {
+        node.className = 'unverified';
+        const reason = typeof link.reason === 'string' && link.reason ? link.reason : 'No estimate available';
+        node.title = reason;
+        element('small', 'Reason: ' + reason, cell).className = 'delay-reason';
+      }
     });
   }
 
@@ -177,11 +207,19 @@
         element('code', targets.join(', '), target);
       }
     }
+    if (scenario !== 'live') {
+      const latency = demo && demo.link_latency_ms;
+      element('p', demo && demo.expected_link_rtt_ms
+        ? 'Configured link RTTs are shown alongside Ting estimates.'
+        : typeof latency === 'number' && Number.isFinite(latency)
+          ? 'Simulated network link delay: ' + number(latency, 0) + ' ms one-way'
+          : 'Simulated network link delay: not recorded in this report', panel);
+    }
     const wrap = element('div', '', panel);
     wrap.className = 'tablewrap';
     const table = element('table', '', wrap);
     const header = element('tr', '', table.createTHead());
-    for (const title of ['Run', 'Path (entry → middle → exit)', 'First chunk', 'Mb/s', 'Classification']) {
+    for (const title of ['Run', 'Path (entry → middle → exit)', 'Ting link RTT estimates', 'First chunk', 'Mb/s', 'Classification']) {
       element('th', title, header).scope = 'col';
     }
     const body = table.createTBody();
@@ -189,6 +227,7 @@
       const row = body.insertRow();
       element('td', i + 1, row);
       pathCell(run.circuit, row);
+      delayCell(run, row, scenario !== 'live' && demo ? demo.expected_link_rtt_ms : null);
       for (const value of [number(run.measurement.rtt_ms, 1), number(run.measurement.throughput_mbps, 3), (run.classification || 'unavailable').replaceAll('_', ' ')]) {
         element('td', value, row);
       }
