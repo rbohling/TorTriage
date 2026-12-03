@@ -12,7 +12,7 @@ from pathlib import Path
 
 STATE = Path("/var/lib/tortriage")
 HTML = Path(__file__).with_name("dashboard.html")
-SCENARIOS = ("baseline", "constrained")
+SCENARIOS = ("baseline", "constrained-1", "constrained-2", "constrained-3", "constrained-4")
 LIVE_DIR = Path(os.environ.get("TORTRIAGE_LIVE_DIR", str(Path.home() / "tortriage-live")))
 LIVE_PATTERNS = ("report.json", "report-*.json", "live-*.json")
 MAX_REPORT_BYTES = 2 * 1024 * 1024
@@ -66,6 +66,9 @@ def _valid_live_report(report):
     summary, results = report.get("summary"), report.get("results")
     if not isinstance(summary, dict) or not isinstance(results, list):
         return False
+    # TorTriage embeds its own delay-source estimate when Ting ran.
+    if "delay_source_estimate" in report and not isinstance(report["delay_source_estimate"], dict):
+        return False
     if type(summary.get("runs")) is not int or summary["runs"] != len(results) or not results:
         return False
     for field in ("avg_rtt_ms", "avg_throughput_mbps"):
@@ -111,6 +114,8 @@ def _valid_live_report(report):
                 except OverflowError:
                     return False
             if link.get("reason") is not None and not isinstance(link["reason"], str):
+                return False
+            if link.get("classification") is not None and not isinstance(link["classification"], str):
                 return False
     return True
 

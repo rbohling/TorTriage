@@ -37,6 +37,7 @@ class LinkDelay:
     destination: str
     rtt_ms: float | None = None
     reason: str | None = None
+    classification: str | None = None
 
 
 @dataclass(frozen=True)
@@ -67,3 +68,9 @@ class AggregatedMetrics:
 
 def now_utc_iso() -> str:
     return datetime.now(tz=timezone.utc).replace(microsecond=0).isoformat()
+
+
+def hop_label(hop: str) -> str:
+    """Short label for a "$FINGERPRINT~nickname" hop; the nickname is optional."""
+    fingerprint, _, nickname = hop.removeprefix("$").partition("~")
+    return nickname or fingerprint[:8]

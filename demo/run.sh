@@ -4,8 +4,8 @@ set -euo pipefail
 scenario=${1:-baseline}
 case "$scenario" in
     baseline) bytes_per_second=0 ;;
-    constrained) bytes_per_second=64000 ;;
-    *) echo 'Usage: tortriage-demo [baseline|constrained]' >&2; exit 2 ;;
+    constrained-[1-4]) bytes_per_second=64000 ;;
+    *) echo 'Usage: tortriage-demo [baseline|constrained-1|constrained-2|constrained-3|constrained-4]' >&2; exit 2 ;;
 esac
 
 state=/var/lib/tortriage
@@ -44,7 +44,7 @@ CookieAuthentication 1
 EOF
 mkdir fixture
 truncate -s 524288 fixture/payload.bin
-python3 /opt/tortriage/demo/topology.py "$scenario" network.gml expected-link-rtt.json
+python3 /opt/tortriage/demo/topology.py "$scenario" network.gml network-expectations.json
 sed -e "s/@BYTES_PER_SECOND@/$bytes_per_second/" -e "s/@TING_W@/$w/" -e "s/@TING_Z@/$z/" \
     /opt/tortriage/demo/shadow.yaml > shadow.yaml
 
@@ -79,13 +79,14 @@ successful = sum(
     for result in report["results"]
 )
 attributed = sum(result["circuit"]["attribution"] == "verified" for result in report["results"])
+network = json.loads(Path(run_dir, "network-expectations.json").read_text())
 report["demo"] = {
     "scenario": scenario,
     "completed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     "successful": successful,
     "attributed": attributed,
     "run_id": Path(run_dir).name,
-    "expected_link_rtt_ms": json.loads(Path(run_dir, "expected-link-rtt.json").read_text()),
+    **network,
 }
 staged = Path(run_dir) / "dashboard-report.json"
 staged.write_text(json.dumps(report, indent=2), encoding="utf-8")

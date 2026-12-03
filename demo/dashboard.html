@@ -31,6 +31,10 @@
   .path code { white-space: nowrap; }
   .unverified { color: #f9bcad; cursor: help; }
   .delay-reason { display: block; color: #f9bcad; max-width: 24rem; overflow-wrap: anywhere; }
+  .estimate strong { color: #9ed8ff; }
+  .estimate-detail { font-size: .85rem; }
+  .estimate-pairs { font-size: .8rem; color: #b6b7cd; }
+  .estimate-pairs .elevated { color: #ffd9a8; }
   footer { color: #b6b7cd; font-size: .85rem; margin-top: 20px; }
   #connection { color: #f9bcad; }
   .tabs { display: flex; gap: 8px; margin-bottom: 22px; }
@@ -87,14 +91,17 @@
     </div>
     </div>
   <section class="results" aria-label="Latest scenario results">
-    <article><h2>Baseline</h2><p>HTTP response pacing · Off</p><div id="baseline"></div></article>
-    <article><h2>Constrained</h2><p>HTTP response pacing · 512 Kbit/s</p><div id="constrained"></div></article>
+    <article><h2>Baseline</h2><p>No artificial delay · pacing off</p><div id="baseline"></div></article>
+    <article><h2>Constrained 1</h2><p>Added delay · entire network · pacing 512 Kbit/s</p><div id="constrained-1"></div></article>
+    <article><h2>Constrained 2</h2><p>Added delay · relay1 · pacing 512 Kbit/s</p><div id="constrained-2"></div></article>
+    <article><h2>Constrained 3</h2><p>Added delay · relay2 · pacing 512 Kbit/s</p><div id="constrained-3"></div></article>
+    <article><h2>Constrained 4</h2><p>Added delay · exit1 · pacing 512 Kbit/s</p><div id="constrained-4"></div></article>
   </section>
   </section>
-  <footer>First body chunk time includes Tor and HTTP setup. Paths require verified stream attribution. Ting values estimate relay-pair round-trip delay using separate circuits, not one-way delay or latency on the original circuit; noise can produce negative estimates.</footer>
+  <footer>First body chunk time includes Tor and HTTP setup. Paths require verified stream attribution. Ting values estimate relay-pair round-trip delay using separate circuits, not one-way delay or latency on the original circuit; noise can produce negative estimates. Link labels use an illustrative fixed threshold. TorTriage's delay source estimate compares each measured relay pair against the report's other pairs, so a uniform network-wide delay is not visible to it; every verdict is a best-faith hypothesis, not a confirmed diagnosis.</footer>
 </main>
 <script>
-  const scenarios = ['baseline', 'constrained', 'live'];
+  const scenarios = ['baseline', 'constrained-1', 'constrained-2', 'constrained-3', 'constrained-4', 'live'];
   const number = (value, digits) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—';
   const savedTime = value => {
     const date = new Date(value);
@@ -151,13 +158,38 @@
         ? expectedRow[destination] : null;
       const reference = typeof expected === 'number' && Number.isFinite(expected)
         ? ' (expected ' + number(expected, 1) + ' ms)' : '';
-      const node = element('span', source + ' ↔ ' + destination + ': ' + value + reference, cell);
+      const flagged = link.classification === 'high_latency';
+      const node = element('span', source + ' ↔ ' + destination + ': ' + value + reference
+        + (flagged ? ' · high latency' : ''), cell);
+      if (flagged) node.classList.add('elevated');
       if (value === 'unavailable') {
         node.className = 'unverified';
         const reason = typeof link.reason === 'string' && link.reason ? link.reason : 'No estimate available';
         node.title = reason;
         element('small', 'Reason: ' + reason, cell).className = 'delay-reason';
       }
+    });
+  }
+
+  function estimateBlock(estimate, panel) {
+    if (!estimate || typeof estimate.verdict !== 'string') return;
+    const line = element('p', 'Delay source estimate: ', panel);
+    line.className = 'estimate';
+    element('strong', estimate.verdict, line);
+    if (typeof estimate.detail === 'string' && estimate.detail) {
+      element('p', estimate.detail, panel).className = 'estimate-detail';
+    }
+    const pairs = Array.isArray(estimate.pairs) ? estimate.pairs : [];
+    if (!pairs.length) return;
+    const list = element('p', '', panel);
+    list.className = 'estimate-pairs';
+    pairs.forEach((pair, index) => {
+      if (index) list.append(document.createElement('br'));
+      const nodes = Array.isArray(pair.nodes) ? pair.nodes.join(' ↔ ') : '?';
+      const value = typeof pair.rtt_ms === 'number' && Number.isFinite(pair.rtt_ms)
+        ? pair.rtt_ms.toFixed(1) + ' ms' : 'unavailable';
+      const node = element('span', nodes + ': ' + value + ' (median)', list);
+      if (pair.elevated) node.className = 'elevated';
     });
   }
 
@@ -208,13 +240,18 @@
       }
     }
     if (scenario !== 'live') {
-      const latency = demo && demo.link_latency_ms;
-      element('p', demo && demo.expected_link_rtt_ms
-        ? 'Configured link RTTs are shown alongside Ting estimates.'
-        : typeof latency === 'number' && Number.isFinite(latency)
-          ? 'Simulated network link delay: ' + number(latency, 0) + ' ms one-way'
-          : 'Simulated network link delay: not recorded in this report', panel);
+      const added = demo && typeof demo.added_oneway_delay_ms === 'number'
+        && Number.isFinite(demo.added_oneway_delay_ms) ? demo.added_oneway_delay_ms : null;
+      const where = demo && typeof demo.delayed_target === 'string' && demo.delayed_target
+        ? (demo.delayed_target === 'entire network' ? 'every network link' : 'links to ' + demo.delayed_target)
+        : null;
+      element('p', added > 0 && where
+        ? 'Configured delay: +' + number(added, 0) + ' ms one-way on ' + where + '. Configured link RTTs appear next to Ting estimates.'
+        : added === 0
+          ? 'No artificial delay configured. Configured link RTTs appear next to Ting estimates.'
+          : 'Configured delay: not recorded in this report.', panel);
     }
+    estimateBlock(report.delay_source_estimate, panel);
     const wrap = element('div', '', panel);
     wrap.className = 'tablewrap';
     const table = element('table', '', wrap);
