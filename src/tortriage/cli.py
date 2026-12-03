@@ -4,16 +4,18 @@ import argparse
 import sys
 import time
 from contextlib import ExitStack
+from dataclasses import replace
 from pathlib import Path
 
 from stem import ControllerError
 from stem.connection import AuthenticationFailure
 
-from .classifier import classify_bottleneck
+from .analysis import estimate_delay_source
+from .classifier import classify_bottleneck, classify_link
 from .discovery import CONTROL_PORTS, LOOPBACK_HOST, SOCKS_PORTS, discover_socks_proxy
 from .measurements import DEFAULT_TOR_PROXY, run_measurement
 from .models import AggregatedMetrics, LinkDelay, RunResult, now_utc_iso
-from .reporting import to_cli_text, write_json_report
+from .reporting import to_cli_text, to_estimate_text, write_json_report
 from .ting import TingConfig, TingProbe
 from .tor_control import CircuitAttributor
 
@@ -124,6 +126,7 @@ def main() -> int:
                     LinkDelay(circuit.entry, circuit.middle, reason=probe_error),
                     LinkDelay(circuit.middle, circuit.exit, reason=probe_error),
                 ]
+            link_delays = [replace(link, classification=classify_link(link)) for link in link_delays]
             classification, confidence, rationale = classify_bottleneck(measurement, circuit, aggregate)
 
             run = RunResult(
@@ -136,10 +139,13 @@ def main() -> int:
                 link_delays=link_delays,
             )
             aggregate.runs.append(run)
-            print(to_cli_text(run))
+            print(to_cli_text(run, idx + 1), end="\n\n")
             if idx != runs - 1:
                 time.sleep(max(args.delay_seconds, 0.0))
 
+    estimate = estimate_delay_source(aggregate.runs)
+    if estimate is not None:
+        print("\n" + to_estimate_text(estimate))
     write_json_report(Path(args.json_output), aggregate)
     print(f"\nJSON report written to {args.json_output}")
     return 0
