@@ -23,7 +23,7 @@ from .tor_control import CircuitAttributor
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Tor bottleneck triage analyzer")
     parser.add_argument("--url", default="https://check.torproject.org", help="URL sampled through Tor")
-    parser.add_argument("--runs", type=int, default=4, help="Number of repeated measurements")
+    parser.add_argument("--runs", type=int, default=16, help="Number of repeated measurements")
     parser.add_argument("--delay-seconds", type=float, default=1.0, help="Delay between runs")
     parser.add_argument("--timeout-seconds", type=float, default=15.0, help="Request timeout in seconds")
     parser.add_argument("--control-port", type=int, default=None, help=f"Tor control port (default: try {', '.join(map(str, CONTROL_PORTS))})")

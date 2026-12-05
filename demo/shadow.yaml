@@ -39,8 +39,8 @@ hosts:
       - path: /opt/tortriage/venv/bin/python
         environment: { PYTHONUNBUFFERED: "1" }
         args: >-
-          -m tortriage --url http://11.0.0.20/payload.bin --runs 4
-          --timeout-seconds 30 --tor-proxy socks5h://127.0.0.1:9000
+          -m tortriage --url http://11.0.0.20/payload.bin 
+          --runs 16 --timeout-seconds 30 --tor-proxy socks5h://127.0.0.1:9000
           --ting-control-port 9052 --ting-proxy socks5h://127.0.0.1:9001
           --ting-w @TING_W@ --ting-z @TING_Z@
           --ting-echo-host 11.0.0.21 --ting-echo-port 16667

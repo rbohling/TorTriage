@@ -168,24 +168,30 @@ internet access and compiles Shadow v3.3.0 from source.
 ```powershell
 vagrant up --provider=virtualbox
 vagrant ssh -c "tortriage-demo baseline"
-vagrant ssh -c "tortriage-demo constrained-1"
-vagrant ssh -c "tortriage-demo constrained-2"
-vagrant ssh -c "tortriage-demo constrained-3"
-vagrant ssh -c "tortriage-demo constrained-4"
+vagrant ssh -c "tortriage-demo constrained-all"
+vagrant ssh -c "tortriage-demo constrained-relay1"
+vagrant ssh -c "tortriage-demo constrained-relay2"
+vagrant ssh -c "tortriage-demo constrained-exit1"
+vagrant ssh -c "tortriage-demo constrained-pacing"
 ```
 
 After updating the demo files in an existing VM, run `vagrant provision` to
-install the updated configuration before running the scenarios again.
+install the updated configuration before running the scenarios again. Previously
+saved dashboard reports retain their original settings until each scenario is
+rerun. Reports saved under the former numbered scenario names remain visible
+until a report with the new name is available.
 
 Open [the dashboard](http://127.0.0.1:8787). It refreshes automatically and
-compares the latest reports from all scenarios. Each command runs four CLI
-measurements through a private Shadow Tor client to a 512 KiB HTTP fixture.
-The five scenarios and their configured delays are described under
+compares the latest reports from all scenarios. Each command runs sixteen CLI
+measurements through a private Shadow Tor client to a 512 KiB HTTP fixture,
+matching the demo script's success check.
+The six scenarios and their configured conditions are described under
 [Experiment conditions](#experiment-conditions) below. TorTriage labels each
 Ting link estimate against an illustrative fixed threshold and writes its own
 best-faith delay source estimate into every report by comparing the relay
 pairs it measured against each other; the dashboard shows the configured RTT
 next to each Ting estimate and displays TorTriage's verdict unchanged.
+Individual run details remain available in a scrollable table within each report.
 TorTriage, both Tor clients, W, Z, and the echo service share one simulated
 host, so W and Z have the same simulated latency to any given relay, reducing
 bias in this controlled test.
@@ -256,20 +262,21 @@ modern Tor networks depends on allowing the required custom paths.
 
 The demo is a controlled experiment: can client-side Ting estimates locate
 artificially added network delay? Every condition shares the same topology,
-Tor configuration, 512 KiB fixture, measurement settings, and four-sample run.
-The only variable between the baseline and a constrained condition's network
-is where latency is added; every constrained condition also paces the HTTP
-response body at 512 Kbit/s using Shadow's simulated clock, so throughput
-drops equally in all four while the Ting probes (which use the echo server,
-not the fixture) reflect only the added latency.
+Tor configuration, 512 KiB fixture, measurement settings, and sixteen-sample run.
+The delay conditions differ in where network latency is added and use an
+unpaced HTTP fixture, as does the baseline. The pacing condition instead keeps
+the baseline network and paces the HTTP response at 64,000 bytes/second
+(512 Kbit/s). Throughput can also vary with network delay and Tor behavior.
+Ting probes use the echo server rather than the HTTP fixture.
 
 | Condition | Command | Added one-way delay | Expected observation |
 |---|---|---|---|
 | Baseline | `tortriage-demo baseline` | None; all links 50 ms | All pairs ≈ 100 ms; verdict `no localized delay observed` (control) |
-| Constrained 1 | `tortriage-demo constrained-1` | +50 ms on every network link | Every pair ≈ 200 ms; verdict `no localized delay observed` — uniform delay is only visible end-to-end |
-| Constrained 2 | `tortriage-demo constrained-2` | +50 ms on links to relay1 | relay1 pairs ≈ 200 ms, others ≈ 100 ms; verdict `relay1` |
-| Constrained 3 | `tortriage-demo constrained-3` | +50 ms on links to relay2 | relay2 pairs ≈ 200 ms, others ≈ 100 ms; verdict `relay2` |
-| Constrained 4 | `tortriage-demo constrained-4` | +50 ms on links to exit1 | exit1 pairs ≈ 200 ms, others ≈ 100 ms; verdict `exit1` |
+| Constrained all | `tortriage-demo constrained-all` | +50 ms on every network link | Every pair ≈ 200 ms; verdict `no localized delay observed` — uniform delay is only visible end-to-end |
+| Constrained relay1 | `tortriage-demo constrained-relay1` | +50 ms on links to relay1 | relay1 pairs ≈ 200 ms, others ≈ 100 ms; verdict `relay1` |
+| Constrained relay2 | `tortriage-demo constrained-relay2` | +50 ms on links to relay2 | relay2 pairs ≈ 200 ms, others ≈ 100 ms; verdict `relay2` |
+| Constrained exit1 | `tortriage-demo constrained-exit1` | +50 ms on links to exit1 | exit1 pairs ≈ 200 ms, others ≈ 100 ms; verdict `exit1` |
+| Constrained pacing | `tortriage-demo constrained-pacing` | None; all links 50 ms | All pairs ≈ 100 ms; HTTP response paced at 512 Kbit/s |
 
 Procedure and interpretation:
 
@@ -289,7 +296,7 @@ Procedure and interpretation:
   invisible to this comparison and appears only in end-to-end latency and
   the link labels.
 - Tor chooses paths per run, so a delayed relay may not appear in a
-  scenario's four samples, and the measured pairs may not separate the
+  scenario's sixteen samples, and the measured pairs may not separate the
   hypotheses. TorTriage then reports an honest verdict instead of guessing:
   `one of X, Y` when suspect nodes always co-occur, `no localized delay
   observed` when no node stands out (including when the delayed relay was
@@ -370,9 +377,8 @@ Your public IP must be allowed by the VM's SSH security group.
 ## Shadow integration in GitHub Actions
 
 CI runs demo scenarios directly on Ubuntu 24.04 using the same Shadow
-configuration and CLI as the Vagrant guest. It checks four successful samples
-per scenario, confirms that a paced constrained response reduces measured
-throughput, and verifies the dashboard API. The workflow uploads JSON reports
+configuration and CLI as the Vagrant guest. It checks sixteen successful samples
+per scenario and verifies the dashboard API. The workflow uploads JSON reports
 and simulation logs as the `shadow-demo-results` artifact.
 
 ## Project scope and delivery constraints
