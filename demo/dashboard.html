@@ -4,53 +4,78 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TorTriage · Live Tor and Shadow results</title>
 <style>
-  :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; background: #10121b; color: #ececf6; }
+  :root {
+    --color-background: #0b0b0b;
+    --color-surface: #151515;
+    --color-text: #f2f2f2;
+    --color-text-muted: #b5b5b5;
+    --color-text-subtle: #a3a3a3;
+    --color-text-code: #e5e5e5;
+    --color-text-table-heading: #bdbdbd;
+    --color-text-tab: #aaa;
+    --color-border: #333;
+    --color-border-route: #3b3b3b;
+    --color-border-metric: #555;
+    --color-focus: #eee;
+    --color-active: #fff;
+    --color-status-normal: #83dba9;
+    --color-status-warning: #f0d47a;
+    --color-status-elevated: #ffad69;
+    --color-status-critical: #ff8585;
+    color-scheme: dark;
+    font-family: system-ui, sans-serif;
+    background: var(--color-background);
+    color: var(--color-text);
+  }
   * { box-sizing: border-box; }
   body { margin: 0; }
-  main { max-width: 1160px; margin: auto; padding: 52px 24px; }
-  header { border-bottom: 1px solid #333449; padding-bottom: 28px; margin-bottom: 30px; }
-  h1 { font-size: clamp(2.5rem, 7vw, 4.4rem); letter-spacing: -.075em; margin: 0; }
-  h2 { font-size: 1.35rem; margin: 0; letter-spacing: -.03em; }
-  p { line-height: 1.5; color: #b6b7cd; }
-  .accent { color: #c6b0ff; }
-  .route { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 22px; color: #aeadc8; }
-  .route span { border: 1px solid #423a60; background: #211b36; color: #e5d7ff; padding: 7px 11px; border-radius: 6px; font-size: .88rem; }
-  .route span.authority { margin-left: auto; background: transparent; border-color: #333449; }
+  main { max-width: 1160px; margin: auto; padding: 40px 24px; }
+  header { border-bottom: 1px solid var(--color-border); padding-bottom: 22px; margin-bottom: 24px; }
+  h1 { font-size: clamp(2rem, 4vw, 2.75rem); letter-spacing: -.04em; margin: 0; }
+  h2 { font-size: 1.1rem; margin: 0; }
+  p { line-height: 1.5; color: var(--color-text-muted); }
+  .accent { color: var(--color-text-subtle); font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .route { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 22px; color: var(--color-text-subtle); }
+  .route span { border: 1px solid var(--color-border-route); color: var(--color-text-code); padding: 6px 10px; font-size: .85rem; }
+  .route span.authority { margin-left: auto; }
   .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; }
-  article { overflow: hidden; background: #191c2a; border: 1px solid #333449; border-radius: 12px; padding: 22px; }
+  article { overflow: hidden; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 4px; padding: 20px; }
   article p { font-size: .9rem; margin: 8px 0 16px; }
   .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 12px; margin: 18px 0; }
-  .metrics div { border-top: 2px solid #7862aa; padding-top: 10px; }
-  dt { font-size: .75rem; color: #b6b7cd; }
+  .metrics div { border-top: 1px solid var(--color-border-metric); padding-top: 10px; }
+  dt { font-size: .75rem; color: var(--color-text-muted); }
   dd { margin: 4px 0 0; font-size: clamp(.95rem, 2.2vw, 1.25rem); font-weight: 650; }
   .runs-heading { font-size: .9rem; margin: 18px 0 8px; }
   .tablewrap { max-height: 20rem; overflow: auto; }
-  .tablewrap:focus-visible { outline: 2px solid #c6b0ff; outline-offset: 3px; }
+  .tablewrap:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
   table { width: 100%; border-collapse: collapse; font-size: .81rem; }
-  th, td { text-align: left; padding: 6px 5px; border-bottom: 1px solid #333449; vertical-align: top; }
-  th { position: sticky; top: 0; background: #191c2a; color: #c3bfd8; font-weight: 500; }
-  code { font-family: 'IBM Plex Mono', monospace; color: #e4d7ff; overflow-wrap: anywhere; }
+  th, td { text-align: left; padding: 6px 5px; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+  th { position: sticky; top: 0; background: var(--color-surface); color: var(--color-text-table-heading); font-weight: 500; }
+  code { font-family: ui-monospace, monospace; color: var(--color-text-code); overflow-wrap: anywhere; }
   .path code { white-space: nowrap; }
-  .unverified { color: #f9bcad; cursor: help; }
-  .delay-reason { display: block; color: #f9bcad; max-width: 24rem; overflow-wrap: anywhere; }
-  .estimate strong { color: #9ed8ff; }
+  .unverified { color: var(--color-status-warning); text-decoration: underline; text-decoration-style: dotted; cursor: help; }
+  .delay-reason { display: block; color: var(--color-status-warning); max-width: 24rem; overflow-wrap: anywhere; }
+  .estimate strong { color: var(--color-text); }
   .estimate-detail { font-size: .85rem; }
-  .estimate-pairs { font-size: .8rem; color: #b6b7cd; }
-  .estimate-pairs .elevated { color: #ffd9a8; }
-  footer { color: #b6b7cd; font-size: .85rem; margin-top: 20px; }
-  #connection { color: #f9bcad; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 22px; }
-  .tabs button { font: inherit; color: #c3bfd8; background: transparent; border: 1px solid #423a60; border-radius: 8px; padding: 11px 18px; cursor: pointer; }
-  .tabs button[aria-selected="true"] { color: #f4edff; background: #35264f; border-color: #a28aca; }
-  .tabs button:focus-visible { outline: 2px solid #c6b0ff; outline-offset: 3px; }
+  .estimate-pairs { font-size: .8rem; color: var(--color-text-muted); }
+  .elevated { color: var(--color-status-elevated); }
+  .estimate-pairs .elevated { font-weight: 600; }
+  .status-normal { color: var(--color-status-normal); }
+  .status-low-throughput { color: var(--color-status-warning); }
+  .status-high-latency { color: var(--color-status-elevated); }
+  .status-both { color: var(--color-status-critical); }
+  footer { color: var(--color-text-muted); font-size: .85rem; margin-top: 20px; }
+  #connection { color: var(--color-focus); }
+  .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--color-border); margin-bottom: 22px; }
+  .tabs button { font: inherit; color: var(--color-text-tab); background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 10px 0; cursor: pointer; }
+  .tabs button[aria-selected="true"] { color: var(--color-active); border-bottom-color: var(--color-active); }
+  .tabs button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
   [hidden] { display: none !important; }
-  .live-report { border-top: 3px solid #80cdbd; }
-  .live-report .metrics div { border-color: #80cdbd; }
-  .report-source { overflow-wrap: anywhere; color: #c3dcd6; font-size: .85rem; }
+  .report-source { overflow-wrap: anywhere; color: var(--color-text-muted); font-size: .85rem; }
   .empty { padding: 18px 0; }
   .help { margin-top: 20px; }
   .help h2 { font-size: 1.05rem; }
-  pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #151824; border: 1px solid #333449; border-radius: 8px; padding: 16px; line-height: 1.65; font-size: .82rem; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 4px; padding: 16px; line-height: 1.65; font-size: .82rem; }
   .target { overflow-wrap: anywhere; }
   .shadow-intro { margin-bottom: 22px; }
   .shadow-intro .route { margin: 0; }
@@ -80,8 +105,8 @@
     </article>
     <aside class="help" aria-labelledby="publish-title">
       <h2 id="publish-title">Publish a live report</h2>
-      <p>Once the Tor client on this VM is ready, run this command in its SSH session. Each completed run saves a separate report for this view.</p>
-      <pre><code>tortriage --tor-proxy socks5h://127.0.0.1:9150 --url https://check.torproject.org/ --runs 3 --delay-seconds 2 --timeout-seconds 30 --json-output "$HOME/tortriage-live/live-$(date -u +%Y%m%dT%H%M%SZ)-$$.json"</code></pre>
+      <p>Once the Tor client on this VM is ready, run this command in its SSH session. Port 9150 is an example; use your client's SOCKS port. Each completed run saves a separate report for this view.</p>
+      <pre><code>tortriage --tor-proxy socks5h://127.0.0.1:9150 --url https://check.torproject.org/ --runs 16 --delay-seconds 2 --timeout-seconds 30 --json-output "$HOME/tortriage-live/live-$(date -u +%Y%m%dT%H%M%SZ)-$$.json"</code></pre>
       <p>The check page is a connectivity test. Use a fixed-size file hosted by your team for throughput comparisons. This dashboard reads saved reports; it does not start measurements.</p>
     </aside>
   </section>
@@ -105,6 +130,12 @@
 </main>
 <script>
   const scenarios = ['baseline', 'constrained-all', 'constrained-relay1', 'constrained-relay2', 'constrained-exit1', 'constrained-pacing', 'live'];
+  const classificationClasses = new Map([
+    ['within_configured_thresholds', 'status-normal'],
+    ['low_throughput', 'status-low-throughput'],
+    ['high_latency', 'status-high-latency'],
+    ['high_latency_and_low_throughput', 'status-both'],
+  ]);
   const number = (value, digits) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—';
   const savedTime = value => {
     const date = new Date(value);
@@ -272,9 +303,12 @@
       element('td', i + 1, row);
       pathCell(run.circuit, row);
       delayCell(run, row, scenario !== 'live' && demo ? demo.expected_link_rtt_ms : null);
-      for (const value of [number(run.measurement.rtt_ms, 1), number(run.measurement.throughput_mbps, 3), (run.classification || 'unavailable').replaceAll('_', ' ')]) {
+      for (const value of [number(run.measurement.rtt_ms, 1), number(run.measurement.throughput_mbps, 3)]) {
         element('td', value, row);
       }
+      const classification = run.classification || 'unavailable';
+      const cell = element('td', classification.replaceAll('_', ' '), row);
+      if (classificationClasses.has(classification)) cell.className = classificationClasses.get(classification);
     });
     const time = scenario === 'live' ? report.dashboard && report.dashboard.saved_at : demo && demo.completed_at;
     element('p', (scenario === 'live' ? 'Report saved ' : 'Completed ') + savedTime(time), panel);

@@ -319,7 +319,7 @@ For example, with a Tor client already running locally on port 9150:
 ```bash
 mkdir -p ~/tortriage-live
 tortriage --tor-proxy socks5h://127.0.0.1:9150 \
-  --runs 3 --delay-seconds 2 --timeout-seconds 30 \
+  --runs 16 --delay-seconds 2 --timeout-seconds 30 \
   --url https://check.torproject.org/ \
   --json-output "$HOME/tortriage-live/live-$(date -u +%Y%m%dT%H%M%SZ)-$$.json"
 ```
