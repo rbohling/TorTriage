@@ -10,13 +10,14 @@ RELAYS = ("relay1", "relay2", "relay3", "relay4", "exit1", "exit2", "4uthority")
 BASE_LATENCY_MS = 50
 ADDED_DELAY_MS = 50
 
-# Scenario name -> where the artificial delay is injected. Every constrained scenario copies the baseline and only adds latency; nothing else changes.
+# Scenario name -> where artificial network delay is injected.
 SCENARIOS = {
     "baseline": None,
-    "constrained-1": "entire network",
-    "constrained-2": "relay1",
-    "constrained-3": "relay2",
-    "constrained-4": "exit1",
+    "constrained-pacing": None,
+    "constrained-all": "entire network",
+    "constrained-relay1": "relay1",
+    "constrained-relay2": "relay2",
+    "constrained-exit1": "exit1",
 }
 
 

@@ -12,7 +12,16 @@ from pathlib import Path
 
 STATE = Path("/var/lib/tortriage")
 HTML = Path(__file__).with_name("dashboard.html")
-SCENARIOS = ("baseline", "constrained-1", "constrained-2", "constrained-3", "constrained-4")
+SCENARIOS = (
+    "baseline", "constrained-all", "constrained-relay1", "constrained-relay2",
+    "constrained-exit1", "constrained-pacing",
+)
+LEGACY_SCENARIOS = {
+    "constrained-all": "constrained-1",
+    "constrained-relay1": "constrained-2",
+    "constrained-relay2": "constrained-3",
+    "constrained-exit1": "constrained-4",
+}
 LIVE_DIR = Path(os.environ.get("TORTRIAGE_LIVE_DIR", str(Path.home() / "tortriage-live")))
 LIVE_PATTERNS = ("report.json", "report-*.json", "live-*.json")
 MAX_REPORT_BYTES = 2 * 1024 * 1024
@@ -162,7 +171,10 @@ def latest_live_report():
 def collect_reports():
     reports = {}
     for scenario in SCENARIOS:
-        loaded = _read_report(STATE / f"{scenario}.json")
+        path = STATE / f"{scenario}.json"
+        if not path.exists() and scenario in LEGACY_SCENARIOS:
+            path = STATE / f"{LEGACY_SCENARIOS[scenario]}.json"
+        loaded = _read_report(path)
         reports[scenario] = loaded[0] if loaded is not None else None
     reports["live"] = latest_live_report()
     return reports

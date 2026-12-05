@@ -23,10 +23,12 @@
   .metrics div { border-top: 2px solid #7862aa; padding-top: 10px; }
   dt { font-size: .75rem; color: #b6b7cd; }
   dd { margin: 4px 0 0; font-size: clamp(.95rem, 2.2vw, 1.25rem); font-weight: 650; }
-  .tablewrap { overflow-x: auto; }
+  .runs-heading { font-size: .9rem; margin: 18px 0 8px; }
+  .tablewrap { max-height: 20rem; overflow: auto; }
+  .tablewrap:focus-visible { outline: 2px solid #c6b0ff; outline-offset: 3px; }
   table { width: 100%; border-collapse: collapse; font-size: .81rem; }
-  th, td { text-align: left; padding: 9px 5px; border-bottom: 1px solid #333449; vertical-align: top; }
-  th { color: #c3bfd8; font-weight: 500; }
+  th, td { text-align: left; padding: 6px 5px; border-bottom: 1px solid #333449; vertical-align: top; }
+  th { position: sticky; top: 0; background: #191c2a; color: #c3bfd8; font-weight: 500; }
   code { font-family: 'IBM Plex Mono', monospace; color: #e4d7ff; overflow-wrap: anywhere; }
   .path code { white-space: nowrap; }
   .unverified { color: #f9bcad; cursor: help; }
@@ -92,16 +94,17 @@
     </div>
   <section class="results" aria-label="Latest scenario results">
     <article><h2>Baseline</h2><p>No artificial delay · pacing off</p><div id="baseline"></div></article>
-    <article><h2>Constrained 1</h2><p>Added delay · entire network · pacing 512 Kbit/s</p><div id="constrained-1"></div></article>
-    <article><h2>Constrained 2</h2><p>Added delay · relay1 · pacing 512 Kbit/s</p><div id="constrained-2"></div></article>
-    <article><h2>Constrained 3</h2><p>Added delay · relay2 · pacing 512 Kbit/s</p><div id="constrained-3"></div></article>
-    <article><h2>Constrained 4</h2><p>Added delay · exit1 · pacing 512 Kbit/s</p><div id="constrained-4"></div></article>
+    <article><h2>Constrained all</h2><p>Added delay · entire network</p><div id="constrained-all"></div></article>
+    <article><h2>Constrained relay1</h2><p>Added delay · relay1</p><div id="constrained-relay1"></div></article>
+    <article><h2>Constrained relay2</h2><p>Added delay · relay2</p><div id="constrained-relay2"></div></article>
+    <article><h2>Constrained exit1</h2><p>Added delay · exit1</p><div id="constrained-exit1"></div></article>
+    <article><h2>Constrained pacing</h2><p>No added delay · HTTP response paced at 512 Kbit/s</p><div id="constrained-pacing"></div></article>
   </section>
   </section>
   <footer>First body chunk time includes Tor and HTTP setup. Paths require verified stream attribution. Ting values estimate relay-pair round-trip delay using separate circuits, not one-way delay or latency on the original circuit; noise can produce negative estimates. Link labels use an illustrative fixed threshold. TorTriage's delay source estimate compares each measured relay pair against the report's other pairs, so a uniform network-wide delay is not visible to it; every verdict is a best-faith hypothesis, not a confirmed diagnosis.</footer>
 </main>
 <script>
-  const scenarios = ['baseline', 'constrained-1', 'constrained-2', 'constrained-3', 'constrained-4', 'live'];
+  const scenarios = ['baseline', 'constrained-all', 'constrained-relay1', 'constrained-relay2', 'constrained-exit1', 'constrained-pacing', 'live'];
   const number = (value, digits) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—';
   const savedTime = value => {
     const date = new Date(value);
@@ -252,8 +255,12 @@
           : 'Configured delay: not recorded in this report.', panel);
     }
     estimateBlock(report.delay_source_estimate, panel);
+    element('h3', 'Individual runs', panel).className = 'runs-heading';
     const wrap = element('div', '', panel);
     wrap.className = 'tablewrap';
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', 'Individual runs; scroll for more');
     const table = element('table', '', wrap);
     const header = element('tr', '', table.createTHead());
     for (const title of ['Run', 'Path (entry → middle → exit)', 'Ting link RTT estimates', 'First chunk', 'Mb/s', 'Classification']) {

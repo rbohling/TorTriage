@@ -138,8 +138,9 @@ if 'id="live"' not in html:
     raise SystemExit('Live dashboard HTML was not served')
 with opener.open(f"http://127.0.0.1:{port}/api/results", timeout=2) as response:
     reports = json.load(response)
-if not isinstance(reports, dict) or not {"baseline", "constrained-1", "constrained-2",
-                                         "constrained-3", "constrained-4", "live"}.issubset(reports):
+if not isinstance(reports, dict) or not {"baseline", "constrained-all", "constrained-relay1",
+                                         "constrained-relay2", "constrained-exit1",
+                                         "constrained-pacing", "live"}.issubset(reports):
     raise SystemExit('Dashboard API is missing baseline, constrained, or live results')
 listeners = subprocess.check_output(["ss", "-H", "-ltn", f"sport = :{port}"], text=True)
 addresses = [line.split()[3] for line in listeners.splitlines() if line.strip()]

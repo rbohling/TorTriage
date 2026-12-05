@@ -3,9 +3,9 @@ set -euo pipefail
 
 scenario=${1:-baseline}
 case "$scenario" in
-    baseline) bytes_per_second=0 ;;
-    constrained-[1-4]) bytes_per_second=64000 ;;
-    *) echo 'Usage: tortriage-demo [baseline|constrained-1|constrained-2|constrained-3|constrained-4]' >&2; exit 2 ;;
+    baseline|constrained-all|constrained-relay1|constrained-relay2|constrained-exit1) bytes_per_second=0 ;;
+    constrained-pacing) bytes_per_second=64000 ;;
+    *) echo 'Usage: tortriage-demo [baseline|constrained-all|constrained-relay1|constrained-relay2|constrained-exit1|constrained-pacing]' >&2; exit 2 ;;
 esac
 
 state=/var/lib/tortriage
@@ -93,5 +93,5 @@ staged.write_text(json.dumps(report, indent=2), encoding="utf-8")
 latest = Path(run_dir).parent / f"{scenario}.json"
 staged.replace(latest)
 print(f"{successful}/{len(report['results'])} successful measurements, {attributed} attributed to a circuit. Dashboard report: {latest}")
-sys.exit(0 if successful == len(report["results"]) == 4 else 1)
+sys.exit(0 if successful == len(report["results"]) == 16 else 1)
 PY
